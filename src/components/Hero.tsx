@@ -64,7 +64,7 @@ export default function Hero() {
     <section
       id="top"
       ref={sectionRef}
-      className="relative min-h-[95vh] lg:min-h-screen w-full overflow-x-clip bg-[#0D0D0F] flex flex-col justify-between pt-24 sm:pt-28"
+      className="relative min-h-0 md:min-h-[min(92vh,880px)] lg:min-h-[min(100svh,920px)] w-full overflow-x-clip bg-[#0D0D0F] flex flex-col justify-between pt-24 sm:pt-28"
     >
       {/* Dynamic cross-fading ambient background aura */}
       <motion.div
@@ -78,16 +78,16 @@ export default function Hero() {
       />
 
       {/* Main Editorial Stage */}
-      <div className="relative z-10 mx-auto w-full max-w-[1320px] flex-1 px-6 sm:px-10 lg:px-14 flex flex-col justify-between">
-        {/* Middle Editorial Grid */}
-        <div className="relative flex-1 grid grid-cols-1 lg:grid-cols-12 items-center gap-6 lg:gap-0 pt-4">
+      <div className="relative z-10 mx-auto w-full max-w-[1320px] flex-1 px-6 sm:px-10 lg:px-14 flex flex-col justify-end md:justify-between">
+        {/* Middle Editorial Grid (md: side-by-side so 980px Desktop Mode on phone stays balanced!) */}
+        <div className="relative md:flex-1 grid grid-cols-1 md:grid-cols-12 items-center gap-6 md:gap-0 pt-4">
           {/* Left Minimalist Editorial Statement */}
           <motion.div
             style={{ y: textY, willChange: "transform" }}
             initial={{ opacity: 0, y: 18 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
-            className="lg:col-span-6 z-20 lg:pb-24"
+            className="md:col-span-6 z-20 md:pb-20 lg:pb-24"
           >
             <div className="inline-flex items-center gap-2.5 mb-5">
               <span className="h-1.5 w-1.5 rounded-full bg-[#D99345] inline-block" />
@@ -120,14 +120,14 @@ export default function Hero() {
           </motion.div>
 
           {/* Right Portrait Framed in Interactive Editorial Halo */}
-          <div className="lg:col-span-6 relative flex items-end justify-center lg:justify-end min-h-[370px] sm:min-h-[460px] lg:min-h-[560px] self-end">
+          <div className="md:col-span-6 relative flex items-end justify-center md:justify-end min-h-[340px] sm:min-h-[420px] md:min-h-[460px] lg:min-h-[560px] md:self-end">
             {/* Expanding Elegant Concentric Ripple Rings on Click */}
             <AnimatePresence>
               {pulseCount > 0 && (
                 <div
                   key={pulseCount}
                   aria-hidden="true"
-                  className="pointer-events-none absolute top-[5%] sm:top-[3%] lg:top-[1%] left-1/2 -translate-x-1/2 lg:left-auto lg:translate-x-0 lg:right-[6%] w-[300px] h-[300px] sm:w-[410px] sm:h-[410px] lg:w-[470px] lg:h-[470px] flex items-center justify-center"
+                  className="pointer-events-none absolute top-[5%] sm:top-[3%] lg:top-[1%] left-1/2 -translate-x-1/2 md:left-auto md:translate-x-0 md:right-[4%] lg:right-[6%] w-[290px] h-[290px] sm:w-[360px] sm:h-[360px] md:w-[380px] md:h-[380px] lg:w-[470px] lg:h-[470px] flex items-center justify-center"
                 >
                   <motion.span
                     initial={{ scale: 0.92, opacity: 0.8 }}
@@ -178,7 +178,7 @@ export default function Hero() {
               animate={{ opacity: 1, scale: 1 }}
               transition={{ duration: 0.85, ease: [0.22, 1, 0.36, 1] }}
               aria-hidden="true"
-              className="pointer-events-none absolute top-[5%] sm:top-[3%] lg:top-[1%] left-1/2 -translate-x-1/2 lg:left-auto lg:translate-x-0 lg:right-[6%] w-[300px] h-[300px] sm:w-[410px] sm:h-[410px] lg:w-[470px] lg:h-[470px] rounded-full"
+              className="pointer-events-none absolute top-[5%] sm:top-[3%] lg:top-[1%] left-1/2 -translate-x-1/2 md:left-auto md:translate-x-0 md:right-[4%] lg:right-[6%] w-[290px] h-[290px] sm:w-[360px] sm:h-[360px] md:w-[380px] md:h-[380px] lg:w-[470px] lg:h-[470px] rounded-full"
             >
               <motion.div
                 key={`halo-${pulseCount}`}
@@ -211,7 +211,7 @@ export default function Hero() {
                 delay: 0.08,
                 ease: [0.22, 1, 0.36, 1],
               }}
-              className="relative z-10 w-[290px] sm:w-[380px] lg:w-[455px] lg:mr-[5%] aspect-[1086/1124] select-none"
+              className="relative z-10 w-[280px] sm:w-[350px] md:w-[370px] lg:w-[455px] md:mr-[3%] lg:mr-[5%] aspect-[1086/1124] select-none"
             >
               <motion.button
                 type="button"
@@ -247,11 +247,11 @@ export default function Hero() {
         </div>
 
         {/* Bottom Sculptural Name — Kinetic Per-Letter Spring Reveal + Zero Clipping */}
-        <div className="relative z-30 -mt-8 sm:-mt-14 lg:-mt-20 pt-3 pb-7 sm:pb-9">
+        <div className="relative z-30 -mt-8 sm:-mt-12 md:-mt-16 lg:-mt-20 pt-3 pb-7 sm:pb-9">
           <motion.div
             style={{ x: nameX, willChange: "transform" }}
             aria-label={portfolioData.fullName}
-            className="w-full flex flex-wrap items-baseline justify-center lg:justify-start gap-x-[0.26em] font-display font-extrabold uppercase text-[#FAF7F2] tracking-[0.01em] leading-[1.06] text-[clamp(2.45rem,8.4vw,8.1rem)] select-none"
+            className="w-full flex flex-wrap items-baseline justify-center md:justify-start gap-x-[0.26em] font-display font-extrabold uppercase text-[#FAF7F2] tracking-[0.01em] leading-[1.06] text-[clamp(2.35rem,8.2vw,8.1rem)] select-none"
           >
             {NAME_WORDS.map((word, wIdx) => (
               <span key={wIdx} className="inline-flex whitespace-nowrap">
