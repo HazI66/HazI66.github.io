@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -15,6 +15,24 @@ import { portfolioData, type CertificationItem } from "@/data/portfolio";
 const ALL_CERTS = portfolioData.certifications;
 const CSIRT_CERTS = ALL_CERTS.filter((c) => c.category === "CSIRT");
 const TECH_CERTS = ALL_CERTS.filter((c) => c.category === "Certification");
+
+const SLIDE_VARIANTS = {
+  enter: (direction: number) => ({
+    x: direction * 44,
+    opacity: 0,
+    scale: 0.98,
+  }),
+  center: {
+    x: 0,
+    opacity: 1,
+    scale: 1,
+  },
+  exit: (direction: number) => ({
+    x: direction * -44,
+    opacity: 0,
+    scale: 0.98,
+  }),
+};
 
 function CredentialMark({ isCsirt }: { isCsirt: boolean }) {
   return (
@@ -41,15 +59,21 @@ function CredentialMark({ isCsirt }: { isCsirt: boolean }) {
 
 export default function CertificationsSection() {
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
-  const [imgLoaded, setImgLoaded] = useState(false);
+  const [direction, setDirection] = useState(1);
+  const [loadedSrcs, setLoadedSrcs] = useState<Record<string, true>>({});
+  const touchStartX = useRef<number | null>(null);
 
   const selectedCert: CertificationItem | null =
     selectedIndex !== null ? ALL_CERTS[selectedIndex] ?? null : null;
 
+  const markLoaded = useCallback((src: string) => {
+    setLoadedSrcs((prev) => (prev[src] ? prev : { ...prev, [src]: true }));
+  }, []);
+
   const openById = (id: string) => {
     const idx = ALL_CERTS.findIndex((c) => c.id === id);
     if (idx !== -1) {
-      setImgLoaded(false);
+      setDirection(1);
       setSelectedIndex(idx);
     }
   };
@@ -59,18 +83,33 @@ export default function CertificationsSection() {
   }, []);
 
   const goPrev = useCallback(() => {
-    setImgLoaded(false);
+    setDirection(-1);
     setSelectedIndex((prev) =>
       prev === null ? null : (prev - 1 + ALL_CERTS.length) % ALL_CERTS.length
     );
   }, []);
 
   const goNext = useCallback(() => {
-    setImgLoaded(false);
+    setDirection(1);
     setSelectedIndex((prev) =>
       prev === null ? null : (prev + 1) % ALL_CERTS.length
     );
   }, []);
+
+  // Preload adjacent certificates silently when modal opens/slides (zero blink!)
+  useEffect(() => {
+    if (selectedIndex === null) return;
+    const prevIdx = (selectedIndex - 1 + ALL_CERTS.length) % ALL_CERTS.length;
+    const nextIdx = (selectedIndex + 1) % ALL_CERTS.length;
+    [selectedIndex, prevIdx, nextIdx].forEach((i) => {
+      const src = ALL_CERTS[i].image;
+      if (!loadedSrcs[src]) {
+        const pre = new window.Image();
+        pre.onload = () => markLoaded(src);
+        pre.src = src;
+      }
+    });
+  }, [selectedIndex, loadedSrcs, markLoaded]);
 
   // Keyboard navigation + body scroll lock when lightbox is open
   useEffect(() => {
@@ -89,6 +128,20 @@ export default function CertificationsSection() {
       window.removeEventListener("keydown", onKeyDown);
     };
   }, [selectedIndex, closeModal, goPrev, goNext]);
+
+  const handleTouchStart = (e: React.TouchEvent) => {
+    touchStartX.current = e.touches[0].clientX;
+  };
+
+  const handleTouchEnd = (e: React.TouchEvent) => {
+    if (touchStartX.current === null) return;
+    const dx = e.changedTouches[0].clientX - touchStartX.current;
+    touchStartX.current = null;
+    if (Math.abs(dx) > 48) {
+      if (dx < 0) goNext();
+      else goPrev();
+    }
+  };
 
   return (
     <section
@@ -152,6 +205,7 @@ export default function CertificationsSection() {
                     alt={`${cert.title} — ${cert.issuer}`}
                     loading="lazy"
                     decoding="async"
+                    onLoad={() => markLoaded(cert.image)}
                     className="w-full h-full object-cover object-center transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.04]"
                   />
                   <div
@@ -259,33 +313,37 @@ export default function CertificationsSection() {
         </div>
       </div>
 
-      {/* Portal-Rendered Lightbox Modal (guaranteed above everything, never black) */}
+      {/* Portal-Rendered Smooth Lightbox Modal (stable shell — zero remount blink!) */}
       {selectedCert &&
         createPortal(
-          <AnimatePresence>
+          <motion.div
+            role="dialog"
+            aria-modal="true"
+            aria-label={selectedCert.title}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+            onClick={closeModal}
+            className="fixed inset-0 z-[100] bg-[#08080A]/86 backdrop-blur-md flex items-center justify-center p-4 sm:p-6"
+          >
             <motion.div
-              key={selectedCert.id}
-              role="dialog"
-              aria-modal="true"
-              aria-label={selectedCert.title}
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.2 }}
-              onClick={closeModal}
-              className="fixed inset-0 z-[100] bg-[#08080A]/86 backdrop-blur-md flex items-center justify-center p-4 sm:p-6"
+              initial={{ opacity: 0, scale: 0.96, y: 14 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              transition={{ type: "spring", stiffness: 340, damping: 30 }}
+              onClick={(e) => e.stopPropagation()}
+              className="relative w-full max-w-4xl rounded-3xl bg-[#151519] border border-white/[0.12] p-5 sm:p-7 max-h-[92vh] overflow-y-auto shadow-[0_32px_80px_rgba(0,0,0,0.65)]"
             >
-              <motion.div
-                initial={{ opacity: 0, scale: 0.96, y: 14 }}
-                animate={{ opacity: 1, scale: 1, y: 0 }}
-                exit={{ opacity: 0, scale: 0.96, y: 10 }}
-                transition={{ type: "spring", stiffness: 360, damping: 30 }}
-                onClick={(e) => e.stopPropagation()}
-                className="relative w-full max-w-4xl rounded-3xl bg-[#151519] border border-white/[0.12] p-5 sm:p-7 max-h-[92vh] overflow-y-auto shadow-[0_32px_80px_rgba(0,0,0,0.65)]"
-              >
-                {/* Header */}
-                <div className="flex items-start justify-between gap-4 mb-5">
-                  <div className="min-w-0">
+              {/* Header (soft cross-fade without blinking modal shell) */}
+              <div className="flex items-start justify-between gap-4 mb-5">
+                <AnimatePresence mode="wait" initial={false}>
+                  <motion.div
+                    key={`meta-${selectedCert.id}`}
+                    initial={{ opacity: 0, y: 4 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -4 }}
+                    transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+                    className="min-w-0"
+                  >
                     <div className="flex items-center gap-2 text-xs text-[#E6AD63] mb-1.5">
                       <CredentialMark
                         isCsirt={selectedCert.category === "CSIRT"}
@@ -304,81 +362,99 @@ export default function CertificationsSection() {
                     <p className="mt-1 text-xs sm:text-sm text-neutral-400">
                       {selectedCert.issuer}
                     </p>
-                  </div>
+                  </motion.div>
+                </AnimatePresence>
 
-                  <div className="flex items-center gap-2 shrink-0">
-                    <a
-                      href={selectedCert.image}
-                      target="_blank"
-                      rel="noreferrer"
-                      title="Open full resolution"
-                      className="inline-flex h-9 items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] hover:border-[#D99345]/60 px-3.5 text-xs text-neutral-300 hover:text-white transition-colors"
-                    >
-                      <ExternalLink className="w-3.5 h-3.5" />
-                      <span className="hidden sm:inline">Full Size</span>
-                    </a>
-                    <button
-                      type="button"
-                      aria-label="Close certificate preview"
-                      onClick={closeModal}
-                      className="flex h-9 w-9 items-center justify-center rounded-full border border-white/10 bg-white/[0.04] text-neutral-300 hover:text-white hover:border-[#D99345]/60 transition-colors cursor-pointer"
-                    >
-                      <X className="w-4 h-4" />
-                    </button>
-                  </div>
-                </div>
-
-                {/* Bright, Crisp Image Stage with Spinner & Prev/Next */}
-                <div className="relative w-full min-h-[280px] sm:min-h-[420px] flex items-center justify-center rounded-2xl border border-white/[0.08] bg-[#1E1E24] overflow-hidden mb-5">
-                  {!imgLoaded && (
-                    <div className="absolute inset-0 flex items-center justify-center bg-[#1E1E24]">
-                      <div className="h-7 w-7 rounded-full border-2 border-[#D99345]/30 border-t-[#E6AD63] animate-spin" />
-                    </div>
-                  )}
-
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    key={selectedCert.image}
-                    src={selectedCert.image}
-                    alt={`${selectedCert.title} — ${selectedCert.issuer}`}
-                    onLoad={() => setImgLoaded(true)}
-                    onError={() => setImgLoaded(true)}
-                    className={`max-w-full max-h-[62vh] w-auto h-auto object-contain transition-opacity duration-300 ${
-                      imgLoaded ? "opacity-100" : "opacity-0"
-                    }`}
-                  />
-
+                <div className="flex items-center gap-2 shrink-0">
+                  <a
+                    href={selectedCert.image}
+                    target="_blank"
+                    rel="noreferrer"
+                    title="Open full resolution"
+                    className="inline-flex h-9 items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] hover:border-[#D99345]/60 px-3.5 text-xs text-neutral-300 hover:text-white transition-colors"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" />
+                    <span className="hidden sm:inline">Full Size</span>
+                  </a>
                   <button
                     type="button"
-                    aria-label="Previous certificate"
-                    onClick={goPrev}
-                    className="absolute left-3 top-1/2 -translate-y-1/2 flex h-10 w-10 items-center justify-center rounded-full bg-[#0D0D0F]/75 border border-white/15 text-white hover:bg-[#D99345] hover:text-[#0D0D0F] hover:border-[#D99345] transition-colors cursor-pointer"
+                    aria-label="Close certificate preview"
+                    onClick={closeModal}
+                    className="flex h-9 w-9 items-center justify-center rounded-full border border-white/10 bg-white/[0.04] text-neutral-300 hover:text-white hover:border-[#D99345]/60 transition-colors cursor-pointer"
                   >
-                    <ChevronLeft className="w-5 h-5" />
-                  </button>
-                  <button
-                    type="button"
-                    aria-label="Next certificate"
-                    onClick={goNext}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 flex h-10 w-10 items-center justify-center rounded-full bg-[#0D0D0F]/75 border border-white/15 text-white hover:bg-[#D99345] hover:text-[#0D0D0F] hover:border-[#D99345] transition-colors cursor-pointer"
-                  >
-                    <ChevronRight className="w-5 h-5" />
+                    <X className="w-4 h-4" />
                   </button>
                 </div>
+              </div>
 
-                {/* Description & Credential ID */}
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-neutral-400">
-                  <p className="font-light leading-relaxed max-w-2xl">
-                    {selectedCert.summary}
-                  </p>
-                  <span className="font-mono text-[11px] text-neutral-500 shrink-0">
-                    {selectedIndex !== null ? selectedIndex + 1 : 0}/
-                    {ALL_CERTS.length} · {selectedCert.credentialId}
-                  </span>
-                </div>
-              </motion.div>
+              {/* Smooth Cross-Slide Image Stage (GPU-composited + touch swipe + zero blink!) */}
+              <div
+                onTouchStart={handleTouchStart}
+                onTouchEnd={handleTouchEnd}
+                className="relative w-full h-[54vh] min-h-[260px] max-h-[540px] flex items-center justify-center rounded-2xl border border-white/[0.08] bg-[#1E1E24] overflow-hidden mb-5 select-none"
+              >
+                {!loadedSrcs[selectedCert.image] && (
+                  <div className="absolute inset-0 flex items-center justify-center bg-[#1E1E24] z-0">
+                    <div className="h-7 w-7 rounded-full border-2 border-[#D99345]/30 border-t-[#E6AD63] animate-spin" />
+                  </div>
+                )}
+
+                <AnimatePresence mode="popLayout" custom={direction} initial={false}>
+                  <motion.div
+                    key={selectedCert.id}
+                    custom={direction}
+                    variants={SLIDE_VARIANTS}
+                    initial="enter"
+                    animate="center"
+                    exit="exit"
+                    transition={{
+                      duration: 0.3,
+                      ease: [0.22, 1, 0.36, 1],
+                    }}
+                    style={{ willChange: "transform, opacity" }}
+                    className="absolute inset-0 flex items-center justify-center p-2 sm:p-3 z-10"
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={selectedCert.image}
+                      alt={`${selectedCert.title} — ${selectedCert.issuer}`}
+                      decoding="async"
+                      onLoad={() => markLoaded(selectedCert.image)}
+                      className="max-w-full max-h-full w-auto h-auto object-contain rounded-lg"
+                    />
+                  </motion.div>
+                </AnimatePresence>
+
+                <button
+                  type="button"
+                  aria-label="Previous certificate"
+                  onClick={goPrev}
+                  className="absolute left-3 top-1/2 -translate-y-1/2 z-20 flex h-10 w-10 items-center justify-center rounded-full bg-[#0D0D0F]/75 border border-white/15 text-white hover:bg-[#D99345] hover:text-[#0D0D0F] hover:border-[#D99345] transition-colors cursor-pointer"
+                >
+                  <ChevronLeft className="w-5 h-5" />
+                </button>
+                <button
+                  type="button"
+                  aria-label="Next certificate"
+                  onClick={goNext}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 z-20 flex h-10 w-10 items-center justify-center rounded-full bg-[#0D0D0F]/75 border border-white/15 text-white hover:bg-[#D99345] hover:text-[#0D0D0F] hover:border-[#D99345] transition-colors cursor-pointer"
+                >
+                  <ChevronRight className="w-5 h-5" />
+                </button>
+              </div>
+
+              {/* Description & Credential ID */}
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-neutral-400">
+                <p className="font-light leading-relaxed max-w-2xl">
+                  {selectedCert.summary}
+                </p>
+                <span className="font-mono text-[11px] text-neutral-500 shrink-0">
+                  {selectedIndex !== null ? selectedIndex + 1 : 0}/
+                  {ALL_CERTS.length} · {selectedCert.credentialId}
+                </span>
+              </div>
             </motion.div>
-          </AnimatePresence>,
+          </motion.div>,
           document.body
         )}
     </section>
