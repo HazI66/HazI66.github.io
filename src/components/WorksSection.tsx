@@ -39,7 +39,7 @@ export default function WorksSection() {
             </h2>
           </div>
 
-          <div className="isolate inline-flex flex-wrap items-center gap-1 rounded-full bg-white/[0.03] border border-white/[0.06] p-1 w-fit">
+          <div className="isolate inline-flex flex-nowrap items-center gap-0.5 sm:gap-1 rounded-full bg-white/[0.03] border border-white/[0.06] p-1 w-fit max-w-full overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {CATEGORIES.map((cat) => {
               const isActive = activeCategory === cat;
               return (
@@ -47,7 +47,7 @@ export default function WorksSection() {
                   key={cat}
                   type="button"
                   onClick={() => setActiveCategory(cat)}
-                  className={`relative rounded-full px-4 py-1.5 text-xs transition-colors duration-200 cursor-pointer ${
+                  className={`relative rounded-full px-3 sm:px-4 py-1.5 text-[11px] sm:text-xs whitespace-nowrap shrink-0 transition-colors duration-200 cursor-pointer ${
                     isActive
                       ? "text-[#0D0D0F] font-medium"
                       : "text-neutral-400 hover:text-white"
